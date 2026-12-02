@@ -38,11 +38,12 @@
             <el-select v-model="statusFilter" placeholder="全部状态" clearable style="width: 130px">
               <el-option v-for="status in statusOptions" :key="status" :label="status" :value="status" />
             </el-select>
+            <el-button circle title="刷新数据" @click="refreshData"><el-icon><Refresh /></el-icon></el-button>
           </div>
         </div>
 
         <div class="table-wrap">
-          <el-table :data="pagedRows" stripe style="width: 100%" @row-click="handleRowClick">
+          <el-table v-loading="loading" :data="pagedRows" stripe style="width: 100%" @row-click="handleRowClick">
             <el-table-column
               v-for="column in config.columns"
               :key="column.prop"
@@ -110,13 +111,66 @@
 </template>
 
 <script>
-import { agents, orchestrations, skills, mcps, models, tasks } from '@/data/mock'
+import { clearPlatformDataCache, loadPlatformData } from '@/views/ResourceView/apis'
+
+/**
+ * 页面默认展示数据
+ * 接口未启用、请求失败或该数据块暂无对应真实接口时展示，保证页面不空白；
+ * 接口可用时由 loadData() 拉取真实数据按块覆盖（多智能体团队暂无官方端点，保留默认数据）。
+ */
+const DEFAULT_ROWS = {
+  agents: [
+    { id: 'ag-301', name: '需求解析专家', role: '产品', model: 'GPT-6', skillIds: ['sk-101'], mcpIds: [], status: '运行中', success: '98.4%' },
+    { id: 'ag-302', name: '数据库工程师', role: '开发', model: 'GPT-5', skillIds: ['sk-db-001'], mcpIds: ['mcp-db'], status: '运行中', success: '99.1%' },
+    { id: 'ag-303', name: '报告撰写员', role: '内容', model: 'Qwen-Max', skillIds: ['sk-103'], mcpIds: [], status: '运行中', success: '97.8%' },
+    { id: 'ag-304', name: '安全审查员', role: '安全', model: 'Claude Sonnet', skillIds: ['sk-104'], mcpIds: [], status: '调试中', success: '95.2%' }
+  ],
+  orchestrations: [
+    { id: 'or-401', name: '深度研究团队', category: '科研', mode: '主管-专家', agents: 4, topology: '分层协作', version: 'v2.3', status: '运行中', runs: '1,286', success: '97.6%', latency: '42s' },
+    { id: 'or-402', name: '软件交付流水线', category: '开发', mode: '流水线', agents: 5, topology: '串并行', version: 'v1.9', status: '运行中', runs: '742', success: '96.3%', latency: '68s' },
+    { id: 'or-403', name: '多源数据核验', category: '安全', mode: '辩论-裁决', agents: 3, topology: '扇入', version: 'v1.4', status: '调试中', runs: '438', success: '93.8%', latency: '31s' }
+  ],
+  skills: [
+    { id: 'sk-101', name: '文档结构化解析', desc: '识别 PDF、Word 与图片中的结构化内容', category: '文件', version: 'v2.4.1', status: '运行中', calls: '12,860', success: '99.2%', latency: '1.2s', owner: '李昊', updated: '09-20 10:32' },
+    { id: 'sk-102', name: '企业知识检索', desc: '面向企业知识库的混合检索与答案重排', category: '科研', version: 'v1.8.0', status: '运行中', calls: '8,432', success: '98.7%', latency: '820ms', owner: '周晓宁', updated: '09-19 18:20' },
+    { id: 'sk-103', name: '数据分析报告', desc: '从表格数据生成洞察与可视化摘要', category: '开发', version: 'v3.1.2', status: '调试中', calls: '3,106', success: '94.8%', latency: '3.6s', owner: '陈宇', updated: '09-16 14:08' },
+    { id: 'sk-104', name: '风险内容审查', desc: '识别敏感信息、越权请求与潜在合规风险', category: '安全', version: 'v1.3.5', status: '运行中', calls: '1,928', success: '97.4%', latency: '2.1s', owner: '赵明哲', updated: '09-12 09:41' },
+    { id: 'sk-105', name: '数据库编程', desc: '连接关系型数据库并生成 SQL 查询', category: '开发', version: 'v1.2.0', status: '运行中', calls: '8,642', success: '99.1%', latency: '0.9s', owner: '陈曦', updated: '09-23 09:12' }
+  ],
+  mcps: [
+    { id: 'mcp-db', name: '数据库连接服务', desc: '连接关系型数据库，执行只读查询与表结构读取', category: '数据与数据库', transport: 'HTTP', endpoint: 'https://mcp.internal/db-query', tools: 6, auth: 'Token', status: '运行中', success: '99.2%', latency: '142ms', owner: '平台组' },
+    { id: 'mcp-search', name: '企业知识检索 MCP', desc: '统一检索企业知识库与文档中心', category: '检索与知识', transport: 'SSE', endpoint: 'https://mcp.internal/knowledge', tools: 4, auth: 'API Key', status: '运行中', success: '98.6%', latency: '210ms', owner: '知识组' },
+    { id: 'mcp-file', name: '文件读写服务', desc: '读取和写入项目工作空间中的文件', category: '文件系统', transport: 'STDIO', endpoint: 'local://filesystem', tools: 8, auth: '本地', status: '调试中', success: '96.8%', latency: '68ms', owner: '平台组' }
+  ],
+  models: [
+    { id: 'md-505', name: 'GPT-6', provider: 'OpenAI', modality: '文本 / 图像', context: '800K', limit: '800 RPM', status: '可用', calls: '6,240', latency: '1.1s', intro: '旗舰模型，擅长长链路推理、工具编排与多模态理解。' },
+    { id: 'md-501', name: 'GPT-5', provider: 'OpenAI', modality: '文本 / 图像', context: '400K', limit: '600 RPM', status: '可用', calls: '24,680', latency: '1.9s', intro: '兼顾推理质量与调用成本，适合中等复杂度节点。' },
+    { id: 'md-502', name: 'Claude Sonnet', provider: 'Anthropic', modality: '文本 / 图像', context: '200K', limit: '400 RPM', status: '可用', calls: '18,420', latency: '2.1s', intro: '遵循指令能力强、输出风格克制，适合长文档归纳。' },
+    { id: 'md-503', name: 'Qwen-Max', provider: 'DashScope', modality: '文本 / 图像', context: '128K', limit: '800 RPM', status: '可用', calls: '12,760', latency: '1.3s', intro: '中文语义理解与本地化表达表现突出。' },
+    { id: 'md-504', name: 'DeepSeek-V3', provider: 'DeepSeek', modality: '文本', context: '128K', limit: '500 RPM', status: '降级', calls: '9,882', latency: '2.8s', intro: '代码与数学能力强，当前因供应商限流处于降级状态。' }
+  ],
+  tasks: [
+    { id: 'TASK-8941', name: '竞品能力分析', agent: '深度研究团队', mode: 'multi', status: '执行中', progress: 72, start: '10:28:04', duration: '01:42' },
+    { id: 'TASK-8938', name: '发布风险评估', agent: '研发协作智能体', mode: 'single', status: '已完成', progress: 100, start: '10:18:32', duration: '03:16' },
+    { id: 'TASK-8936', name: '周度经营报告', agent: '经营分析团队', mode: 'multi', status: '排队中', progress: 8, start: '10:12:09', duration: '--' },
+    { id: 'TASK-8930', name: '异常日志归因', agent: '运维助手', mode: 'single', status: '异常', progress: 46, start: '09:58:21', duration: '02:08' }
+  ]
+}
+
+/**
+ * 深拷贝默认数据，避免组件复用时共享同一份引用
+ * @returns {object} 各数据块的副本
+ */
+function cloneDefaultRows() {
+  return JSON.parse(JSON.stringify(DEFAULT_ROWS))
+}
 
 /**
  * 资源管理通用页
- * 通过配置驱动目录树、统计卡片与表格，供智能体/技能/MCP/模型/监控页复用
+ * 通过配置驱动目录树、统计卡片与表格，供智能体/技能/MCP/模型/监控页复用；
+ * 页面自带默认展示数据，扩展接口启用后按数据块拉取真实数据覆盖
  * @author ElizabethNiu / elizaniu18@gmail.com
- * @since 2026-12-02 11:30:21
+ * @since 2026-12-02 17:03:53
  */
 export default {
   name: 'ResourceView',
@@ -130,6 +184,9 @@ export default {
       pageSize: 8,
       detailVisible: false,
       detailRow: null,
+      // 当前展示的数据，初始为页面默认数据
+      rows: cloneDefaultRows(),
+      loading: false,
       configs: {
         agents: {
           title: '智能体资产',
@@ -138,8 +195,7 @@ export default {
           directoryTitle: '智能体角色',
           directoryField: 'role',
           addText: '注册智能体',
-          rows: agents,
-          stats: [['智能体总数', '16', '较上周 +2'], ['在线智能体', '13', '81.3%'], ['今日任务', '3,842', '较昨日 +11.6%'], ['平均成功率', '97.1%', '提升 0.8%']],
+          stats: [['智能体总数', '4', '已登记资产'], ['在线智能体', '3', '81.3%'], ['今日任务', '3,842', '较昨日 +11.6%'], ['平均成功率', '97.1%', '提升 0.8%']],
           columns: [
             { prop: 'name', label: '智能体', type: 'name', sub: 'role', width: 180 },
             { prop: 'role', label: '角色', width: 100 },
@@ -159,8 +215,7 @@ export default {
           directoryTitle: '团队类别',
           directoryField: 'category',
           addText: '注册团队',
-          rows: orchestrations,
-          stats: [['团队总数', '9', '覆盖 4 类场景'], ['运行中', '6', '可对外服务'], ['累计执行', '3,090', '较上周 +8.2%'], ['平均成功率', '96.4%', '提升 0.6%']],
+          stats: [['团队总数', '3', '覆盖 4 类场景'], ['运行中', '6', '可对外服务'], ['累计执行', '3,090', '较上周 +8.2%'], ['平均成功率', '96.4%', '提升 0.6%']],
           columns: [
             { prop: 'name', label: '团队', type: 'name', sub: 'mode', width: 180 },
             { prop: 'category', label: '类别', width: 100 },
@@ -183,8 +238,7 @@ export default {
           directoryTitle: 'Skill 类别',
           directoryField: 'category',
           addText: '注册 Skill',
-          rows: skills,
-          stats: [['Skill 总数', String(skills.length), '全部已登记资产'], ['平均成功率', '97.8%', '近 24 小时'], ['运行中', '4', '可被团队绑定'], ['调试中', '1', '等待验证']],
+          stats: [['Skill 总数', '5', '全部已登记资产'], ['平均成功率', '97.8%', '近 24 小时'], ['运行中', '4', '可被团队绑定'], ['调试中', '1', '等待验证']],
           columns: [
             { prop: 'name', label: 'Skill', type: 'name', sub: 'desc', width: 200 },
             { prop: 'category', label: '类别', width: 100 },
@@ -206,8 +260,7 @@ export default {
           directoryTitle: 'MCP 类别',
           directoryField: 'category',
           addText: '注册 MCP',
-          rows: mcps,
-          stats: [['MCP 服务', String(mcps.length), '已登记连接器'], ['工具总数', '18', '按服务实时汇总'], ['运行中', '2', '健康服务'], ['调试中', '1', '需继续验证']],
+          stats: [['MCP 服务', '3', '已登记连接器'], ['工具总数', '18', '按服务实时汇总'], ['运行中', '2', '健康服务'], ['调试中', '1', '需继续验证']],
           columns: [
             { prop: 'name', label: '服务', type: 'name', sub: 'desc', width: 200 },
             { prop: 'category', label: '类别', width: 130 },
@@ -228,8 +281,7 @@ export default {
           directoryTitle: '供应商',
           directoryField: 'provider',
           addText: '配置模型 API',
-          rows: models,
-          stats: [['模型总数', '12', '来自 6 家供应商'], ['今日调用', '38.6K', '较昨日 +9.2%'], ['可用率', '99.92%', '近 24 小时'], ['平均延迟', '1.8s', '下降 0.2s']],
+          stats: [['模型总数', '5', '来自 6 家供应商'], ['今日调用', '38.6K', '较昨日 +9.2%'], ['可用率', '99.92%', '近 24 小时'], ['平均延迟', '1.8s', '下降 0.2s']],
           columns: [
             { prop: 'name', label: '模型', type: 'name', sub: 'provider', width: 160 },
             { prop: 'provider', label: '供应商', width: 120 },
@@ -252,7 +304,7 @@ export default {
           tableTitle: '任务列表',
           directoryTitle: '执行模式',
           directoryField: 'mode',
-          rows: tasks,
+          rows: [],
           stats: [['执行中', '18', '当前并发'], ['排队任务', '7', '平均等待 14s'], ['今日完成', '3,824', '成功率 97.6%'], ['异常任务', '12', '较昨日 -18%']],
           columns: [
             { prop: 'name', label: '任务', type: 'name', sub: 'id', width: 180 },
@@ -283,11 +335,19 @@ export default {
     },
 
     /**
-     * 当前页面配置
+     * 当前页面配置，注入当前数据块与随数据量变化的统计值
      * @returns {object} 配置对象
      */
     config() {
-      return this.configs[this.resourceKey] || this.configs.agents
+      const base = this.configs[this.resourceKey] || this.configs.agents
+      const rows = this.rows[this.resourceKey] || []
+      const stats = base.stats.map((item, index) => {
+        if (index === 0 && (this.resourceKey === 'skills' || this.resourceKey === 'mcps' || this.resourceKey === 'agents' || this.resourceKey === 'models')) {
+          return [item[0], String(rows.length), item[2]]
+        }
+        return item
+      })
+      return { ...base, rows, stats }
     },
 
     /**
@@ -361,13 +421,55 @@ export default {
       this.statusFilter = ''
       this.keyword = ''
       this.currentPage = 1
+      // 同一组件被多个资源路由复用时 mounted 不会重复触发，
+      // 切换资源页时重新加载，命中数据层缓存则不会产生额外请求
+      this.loadData()
     },
     keyword() { this.currentPage = 1 },
     activeCategory() { this.currentPage = 1 },
     statusFilter() { this.currentPage = 1 }
   },
 
+  mounted() {
+    this.loadData()
+  },
+
   methods: {
+    /**
+     * 刷新数据：清除缓存后强制重新拉取，适用于后端数据或配置发生变化
+     * @returns {Promise<void>} 刷新完成
+     */
+    async refreshData() {
+      clearPlatformDataCache()
+      await this.loadData(true)
+    },
+
+    /**
+     * 拉取真实平台数据并覆盖可用数据块
+     * 接口未启用或某块请求失败时保留页面默认数据
+     * @param {boolean} force 是否忽略缓存强制刷新
+     * @returns {Promise<void>} 加载完成
+     */
+    async loadData(force = false) {
+      this.loading = true
+      try {
+        const data = await loadPlatformData({ force })
+        if (!data.enabled) return
+        const incoming = {
+          agents: data.agents,
+          skills: data.skills,
+          mcps: data.mcps,
+          models: data.models,
+          tasks: data.tasks
+        }
+        Object.keys(incoming).forEach(key => {
+          if (incoming[key]) this.rows[key] = incoming[key]
+        })
+      } finally {
+        this.loading = false
+      }
+    },
+
     /**
      * 格式化单元格显示值
      * 数组显示为「N 项 · 首项」，其余原样返回
@@ -420,7 +522,7 @@ export default {
      * @returns {void}
      */
     handleAdd() {
-      this.$message.info(`${this.config.addText}功能将在接入 AgentScope API 后开放`)
+      this.$message.info(`${this.config.addText}功能将在提供表单后对接 AgentScope 写入接口`)
     }
   }
 }

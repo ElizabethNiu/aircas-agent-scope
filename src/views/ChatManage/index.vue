@@ -21,7 +21,7 @@ import ChatCollaborationPanel from '@/views/ChatManage/components/ChatCollaborat
 
 /**
  * 对话管理页面
- * 仅负责三栏布局骨架与跨栏状态（协同面板显隐、新建对话），
+ * 负责三栏布局骨架、跨栏状态（协同面板显隐、新建对话）与平台数据初始化，
  * 各栏内部的数据、方法与样式内聚在对应子组件中
  * @author ElizabethNiu / elizaniu18@gmail.com
  * @since 2026-12-02 14:44:36
@@ -50,6 +50,11 @@ export default {
     chatStore() {
       return this.$store.chat
     }
+  },
+
+  mounted() {
+    // 拉取真实智能体/技能/模型/会话/任务数据，覆盖本模块默认展示数据
+    this.chatStore.loadPlatformData()
   },
 
   methods: {

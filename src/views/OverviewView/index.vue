@@ -84,12 +84,64 @@
 
 <script>
 import * as echarts from 'echarts'
+import { clearPlatformDataCache, loadPlatformData } from '@/views/OverviewView/apis'
+
+/**
+ * 页面默认展示数据（接口不可用时兜底）
+ */
+const DEFAULT_STAT_CARDS = [
+  {
+    id: 'tasks',
+    label: '任务总数',
+    value: '1,284',
+    trend: 12.5,
+    icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M7 3h10v4H7zM5 7h14v14H5z"/></svg>'
+  },
+  {
+    id: 'agents',
+    label: '活跃智能体',
+    value: '96',
+    trend: 8.2,
+    icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="9" cy="8" r="3"/><circle cx="17" cy="10" r="2"/><path d="M3 20a6 6 0 0 1 12 0"/></svg>'
+  },
+  {
+    id: 'success',
+    label: '任务成功率',
+    value: '96.8%',
+    trend: 2.1,
+    icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></svg>'
+  },
+  {
+    id: 'tokens',
+    label: 'Token 消耗',
+    value: '3.2M',
+    trend: -4.3,
+    icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 19V9m5 10V5m5 14v-7m5 7V3"/></svg>'
+  }
+]
+
+const DEFAULT_TASK_LIST = [
+  { id: 1, name: '卫星事件检索与研判', agents: 5, status: '已完成', statusClass: 'success', progress: 100, time: '12-02 09:42' },
+  { id: 2, name: '多源情报关联分析', agents: 3, status: '执行中', statusClass: 'info', progress: 68, time: '12-02 09:30' },
+  { id: 3, name: '态势报告自动生成', agents: 4, status: '执行中', statusClass: 'info', progress: 42, time: '12-02 09:15' },
+  { id: 4, name: '异常目标风险定级', agents: 2, status: '待处理', statusClass: 'warn', progress: 0, time: '12-02 08:58' },
+  { id: 5, name: '数据质量校验', agents: 2, status: '失败', statusClass: 'error', progress: 30, time: '12-01 18:20' }
+]
+
+const DEFAULT_AGENT_DISTRIBUTION = [
+  { value: 32, name: '分析研判' },
+  { value: 24, name: '数据检索' },
+  { value: 18, name: '任务规划' },
+  { value: 14, name: '内容生成' },
+  { value: 8, name: '质量校验' }
+]
 
 /**
  * 概览页面
- * 展示平台统计卡片、Echarts 趋势图与分布图、Element Plus 任务表格
+ * 展示平台统计卡片、Echarts 趋势图与分布图、Element Plus 任务表格；
+ * 页面自带默认展示数据，扩展接口启用后由真实平台数据覆盖
  * @author ElizabethNiu / elizaniu18@gmail.com
- * @since 2026-12-02 10:05:39
+ * @since 2026-12-02 17:03:53
  */
 export default {
   name: 'OverviewView',
@@ -109,49 +161,16 @@ export default {
       range: '7',
       lineChartInstance: null,
       pieChartInstance: null,
-      statCards: [
-        {
-          id: 'tasks',
-          label: '任务总数',
-          value: '1,284',
-          trend: 12.5,
-          icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M7 3h10v4H7zM5 7h14v14H5z"/></svg>'
-        },
-        {
-          id: 'agents',
-          label: '活跃智能体',
-          value: '96',
-          trend: 8.2,
-          icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="9" cy="8" r="3"/><circle cx="17" cy="10" r="2"/><path d="M3 20a6 6 0 0 1 12 0"/></svg>'
-        },
-        {
-          id: 'success',
-          label: '任务成功率',
-          value: '96.8%',
-          trend: 2.1,
-          icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></svg>'
-        },
-        {
-          id: 'tokens',
-          label: 'Token 消耗',
-          value: '3.2M',
-          trend: -4.3,
-          icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 19V9m5 10V5m5 14v-7m5 7V3"/></svg>'
-        }
-      ],
-      taskList: [
-        { id: 1, name: '卫星事件检索与研判', agents: 5, status: '已完成', statusClass: 'success', progress: 100, time: '12-02 09:42' },
-        { id: 2, name: '多源情报关联分析', agents: 3, status: '执行中', statusClass: 'info', progress: 68, time: '12-02 09:30' },
-        { id: 3, name: '态势报告自动生成', agents: 4, status: '执行中', statusClass: 'info', progress: 42, time: '12-02 09:15' },
-        { id: 4, name: '异常目标风险定级', agents: 2, status: '待处理', statusClass: 'warn', progress: 0, time: '12-02 08:58' },
-        { id: 5, name: '数据质量校验', agents: 2, status: '失败', statusClass: 'error', progress: 30, time: '12-01 18:20' }
-      ]
+      statCards: JSON.parse(JSON.stringify(DEFAULT_STAT_CARDS)),
+      taskList: JSON.parse(JSON.stringify(DEFAULT_TASK_LIST)),
+      agentDistribution: JSON.parse(JSON.stringify(DEFAULT_AGENT_DISTRIBUTION))
     }
   },
 
   mounted() {
     this.renderLineChart()
     this.renderPieChart()
+    this.loadData()
     window.addEventListener('resize', this.handleResize)
   },
 
@@ -169,6 +188,87 @@ export default {
   },
 
   methods: {
+    /**
+     * 拉取真实平台数据并刷新统计卡片、任务表格与分布图
+     * 接口未启用或某块数据不可用时保留页面默认展示数据
+     * @param {boolean} force 是否忽略缓存强制刷新
+     * @returns {Promise<void>} 加载完成
+     */
+    async loadData(force = false) {
+      const data = await loadPlatformData({ force })
+      if (!data.enabled) return
+
+      if (data.tasks) {
+        this.taskList = data.tasks.map(task => this.mapTaskToRow(task))
+        const done = data.tasks.filter(item => item.status === '已完成').length
+        const successRate = data.tasks.length ? ((done / data.tasks.length) * 100).toFixed(1) : '0.0'
+        this.updateStatCard('tasks', String(data.tasks.length))
+        this.updateStatCard('success', `${successRate}%`)
+      }
+      if (data.agents) {
+        this.updateStatCard('agents', String(data.agents.length))
+        const counts = {}
+        data.agents.forEach(item => {
+          const name = item.role || '未分类'
+          counts[name] = (counts[name] || 0) + 1
+        })
+        this.agentDistribution = Object.entries(counts).map(([name, value]) => ({ name, value }))
+      }
+      if (data.health) {
+        this.updateStatCard('tokens', '已连接')
+      }
+      this.$nextTick(() => {
+        this.renderLineChart()
+        this.renderPieChart()
+      })
+    },
+
+    /**
+     * 更新指定统计卡片的显示值
+     * @param {string} id 卡片标识
+     * @param {string} value 新值
+     * @returns {void}
+     */
+    updateStatCard(id, value) {
+      const card = this.statCards.find(item => item.id === id)
+      if (card) card.value = value
+    },
+
+    /**
+     * 把平台任务数据映射为总览表格行
+     * @param {object} task 任务数据
+     * @returns {object} 表格行
+     */
+    mapTaskToRow(task) {
+      const status = task.status || '排队中'
+      let statusClass = 'info'
+      if (status.includes('完成') || status.includes('成功')) statusClass = 'success'
+      else if (status.includes('异常') || status.includes('失败')) statusClass = 'error'
+      else if (status.includes('排队') || status.includes('待')) statusClass = 'warn'
+      return {
+        id: task.id,
+        name: task.name,
+        agents: Number.parseInt(task.agent, 10) || 1,
+        status,
+        statusClass,
+        progress: task.progress,
+        time: task.start || '刚刚'
+      }
+    },
+
+    /**
+     * 依据智能体分布生成饼图数据，并保证配色跟随主题
+     * @param {object} palette 主题配色
+     * @returns {Array} 饼图数据
+     */
+    buildAgentPieData(palette) {
+      const colors = [palette.primary, palette.blue, palette.purple, palette.orange, palette.green]
+      return this.agentDistribution.map((item, index) => ({
+        ...item,
+        itemStyle: { color: colors[index % colors.length] }
+      }))
+    },
+
     /**
      * 从主题 CSS 变量读取图表配色，保证图表与界面、Element Plus 组件同源同色
      * @returns {object} 图表配色集合
@@ -260,13 +360,7 @@ export default {
             avoidLabelOverlap: false,
             itemStyle: { borderColor: 'transparent', borderWidth: 2, borderRadius: 6 },
             label: { show: false },
-            data: [
-              { value: 32, name: '分析研判', itemStyle: { color: palette.primary } },
-              { value: 24, name: '数据检索', itemStyle: { color: palette.blue } },
-              { value: 18, name: '任务规划', itemStyle: { color: palette.purple } },
-              { value: 14, name: '内容生成', itemStyle: { color: palette.orange } },
-              { value: 8, name: '质量校验', itemStyle: { color: palette.green } }
-            ]
+            data: this.buildAgentPieData(palette)
           }
         ]
       }, true)
@@ -282,12 +376,12 @@ export default {
     },
 
     /**
-     * 刷新数据（占位：重新渲染图表）
+     * 刷新数据：清除缓存后重新拉取真实平台数据并重绘图表
      * @returns {void}
      */
     refreshData() {
-      this.renderLineChart()
-      this.renderPieChart()
+      clearPlatformDataCache()
+      this.loadData(true)
     },
 
     /**

@@ -179,6 +179,11 @@ export default {
     }
   },
 
+  mounted() {
+    // 拉取真实会话列表；官方暂无项目端点，项目卡片保留页面默认数据
+    this.chatStore.loadPlatformData()
+  },
+
   watch: {
     '$route.query.project': {
       immediate: true,

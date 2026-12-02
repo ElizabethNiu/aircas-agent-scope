@@ -55,7 +55,7 @@ export default {
         { label: '前端框架', value: 'Vue 3 + Vite 6' },
         { label: 'UI 组件库', value: 'Element Plus 2.9' },
         { label: '图表库', value: 'Echarts 5.6' },
-        { label: '对接方式', value: 'AgentScope API（当前为演示数据）' },
+        { label: '对接方式', value: 'AgentScope API（AG-UI 对话 + 平台 REST 接口）' },
         { label: '部署形态', value: '内网私有化 · 纯前端' }
       ]
     }

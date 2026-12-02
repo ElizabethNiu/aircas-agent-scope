@@ -205,7 +205,7 @@
           {{
             chatStore.apiEnabled
               ? '已连接 AgentScope AG-UI 接口'
-              : '演示数据模式（未接入 AgentScope API）'
+              : '前端模拟模式（未启用 AG-UI 接口）'
           }}
         </span>
         <span v-if="chatStore.lastError" class="mode-error">
