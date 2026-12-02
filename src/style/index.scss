@@ -1,0 +1,135 @@
+@use './theme';
+
+/* ==========================================================================
+ * 全局通用样式：reset 与公共组件基类
+ * 主题变量统一由 ./theme 生成（项目语义变量 + Element Plus 设计令牌）
+ * 组件私有样式请写在各自 .vue 文件的 <style lang="scss" scoped> 中
+ * ========================================================================== */
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  min-height: 100%;
+  background: var(--bg);
+  color: var(--text);
+  font-family: Inter, ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI',
+    'PingFang SC', 'Microsoft YaHei', sans-serif;
+  transition: background 0.2s ease, color 0.2s ease;
+}
+
+body {
+  min-width: 1000px;
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+}
+
+button {
+  color: inherit;
+}
+
+svg {
+  display: block;
+  width: 18px;
+  height: 18px;
+  flex: 0 0 auto;
+}
+
+/* 全局面板基类 */
+.panel {
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--panel);
+  box-shadow: var(--shadow);
+  overflow: hidden;
+}
+
+.panel-head {
+  min-height: 60px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 14px 18px;
+  border-bottom: 1px solid var(--line);
+}
+
+.panel-title {
+  font-size: calc(15px * var(--font-scale));
+  font-weight: 700;
+}
+
+.panel-subtitle {
+  font-size: calc(12px * var(--font-scale));
+  color: var(--muted);
+  margin-top: 3px;
+}
+
+.panel-body {
+  padding: 18px;
+}
+
+/* 全局徽章：使用 Element Plus 功能色令牌，随主题自动切换 */
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 8px;
+  border-radius: 999px;
+  font-size: calc(11px * var(--font-scale));
+  font-weight: 650;
+  white-space: nowrap;
+  background: var(--el-fill-color-light);
+  color: var(--el-text-color-regular);
+}
+
+.badge::before {
+  content: '';
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.badge.success {
+  color: var(--el-color-success);
+  background: var(--el-color-success-light-9);
+}
+
+.badge.warn {
+  color: var(--el-color-warning);
+  background: var(--el-color-warning-light-9);
+}
+
+.badge.error {
+  color: var(--el-color-danger);
+  background: var(--el-color-danger-light-9);
+}
+
+.badge.info {
+  color: var(--el-color-info);
+  background: var(--el-color-info-light-9);
+}
+
+/* 滚动条细化 */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--line-strong);
+  border-radius: 999px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}

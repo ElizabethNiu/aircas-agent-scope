@@ -1,0 +1,24 @@
+@use 'sass:color';
+
+/* ==========================================================================
+ * 主题色阶生成 mixin
+ * 依据 Element Plus 官方规则由基础色派生 light-3/5/7/8/9 与 dark-2，
+ * 保证 el-button / el-tag / el-slider 等组件在 hover、激活态颜色连续一致。
+ * $soft 为浅色底覆盖值，存在时用于 light-9，以保留原主题的浅底配色。
+ * ========================================================================== */
+
+@mixin el-color-scale($name, $base, $soft: null) {
+  --el-color-#{$name}: #{$base};
+  --el-color-#{$name}-light-3: #{color.mix(#fff, $base, 30%)};
+  --el-color-#{$name}-light-5: #{color.mix(#fff, $base, 50%)};
+  --el-color-#{$name}-light-7: #{color.mix(#fff, $base, 70%)};
+  --el-color-#{$name}-light-8: #{color.mix(#fff, $base, 80%)};
+  --el-color-#{$name}-dark-2: #{color.mix(#000, $base, 20%)};
+
+  // light-9 浅底优先沿用原主题配色，缺省时回退到 mix 派生色
+  @if $soft {
+    --el-color-#{$name}-light-9: #{$soft};
+  } @else {
+    --el-color-#{$name}-light-9: #{color.mix(#fff, $base, 90%)};
+  }
+}

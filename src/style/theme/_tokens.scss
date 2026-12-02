@@ -1,0 +1,83 @@
+/* ==========================================================================
+ * 三套主题色值表（唯一数据源）
+ * 取自 Agent-28 原稿，颜色与风格逐项保留；theme/index.scss 据此生成
+ * 项目语义变量与 Element Plus 设计令牌。
+ * ========================================================================== */
+
+$themes: (
+  light: (
+    bg: #f1f2f4,
+    panel: #fff,
+    panel-soft: #f7f8f9,
+    line: #e4e6e8,
+    line-strong: #d8dade,
+    text: #17191c,
+    muted: #7c828b,
+    muted-2: #a6abb2,
+    ink: #151719,
+    accent: #286e61,
+    accent-soft: #e9f4f1,
+    blue: #3d69d7,
+    blue-soft: #edf2ff,
+    orange: #b66b19,
+    orange-soft: #fff3e5,
+    red: #b64a52,
+    red-soft: #fff0f1,
+    green: #23765f,
+    green-soft: #eaf7f2,
+    purple: #7659bd,
+    purple-soft: #f1edfb,
+    shadow: '0 1px 2px rgba(17,24,39,.04), 0 8px 26px rgba(17,24,39,.04)',
+    mask: rgba(255, 255, 255, 0.9)
+  ),
+  dark: (
+    bg: #0a0d12,
+    panel: #12161d,
+    panel-soft: #161b23,
+    line: #262d38,
+    line-strong: #333c48,
+    text: #e8edf4,
+    muted: #9aa6b4,
+    muted-2: #6f7c8b,
+    ink: #5fbfa4,
+    accent: #5fbfa4,
+    accent-soft: #14332b,
+    blue: #7ba1f5,
+    blue-soft: #172640,
+    orange: #dda560,
+    orange-soft: #33260f,
+    red: #dc7b83,
+    red-soft: #361a1d,
+    green: #5cbe94,
+    green-soft: #122e26,
+    purple: #ab99ec,
+    purple-soft: #241f3a,
+    shadow: '0 1px 2px rgba(0,0,0,.5), 0 10px 30px rgba(0,0,0,.35)',
+    mask: rgba(0, 0, 0, 0.7)
+  ),
+  tech: (
+    bg: #07111d,
+    panel: #0c1827,
+    panel-soft: #101f31,
+    line: rgba(153, 184, 211, 0.2),
+    line-strong: rgba(171, 201, 225, 0.31),
+    text: #e8eff6,
+    muted: #a9b8c7,
+    muted-2: #7f91a3,
+    ink: #183957,
+    accent: #69b5f1,
+    accent-soft: rgba(66, 145, 207, 0.15),
+    blue: #72b7f0,
+    blue-soft: rgba(62, 132, 194, 0.16),
+    orange: #e3ae70,
+    orange-soft: rgba(196, 129, 55, 0.15),
+    red: #ed8f98,
+    red-soft: rgba(205, 80, 91, 0.15),
+    green: #68cdb2,
+    green-soft: rgba(67, 177, 148, 0.15),
+    purple: #b5a4ec,
+    purple-soft: rgba(132, 105, 211, 0.16),
+    shadow: '0 1px 2px rgba(0,0,0,.22), 0 18px 46px rgba(0,0,0,.46)',
+    mask: rgba(0, 0, 0, 0.7)
+  )
+);

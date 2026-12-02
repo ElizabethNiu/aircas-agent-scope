@@ -1,0 +1,99 @@
+@use 'sass:map';
+@use './tokens' as *;
+@use './mixins' as *;
+
+/* ==========================================================================
+ * 主题统一出口
+ * 依据 _tokens.scss 的色值表，一次性输出：
+ *   1) 项目语义变量（--bg / --panel / --accent ...）—— 供自定义组件使用
+ *   2) Element Plus 设计令牌（--el-color-* / --el-bg-color ...）—— 供 el 组件使用
+ * 两套变量取同一色源，保证自定义组件与 Element Plus 组件主题一致。
+ * 用法：在全局 index.scss 顶部 @use './theme';
+ * ========================================================================== */
+
+@mixin emit-theme($t) {
+  /* ---------- 项目语义变量 ---------- */
+  --font-scale: 1;
+  --bg: #{map.get($t, bg)};
+  --panel: #{map.get($t, panel)};
+  --panel-soft: #{map.get($t, panel-soft)};
+  --line: #{map.get($t, line)};
+  --line-strong: #{map.get($t, line-strong)};
+  --text: #{map.get($t, text)};
+  --muted: #{map.get($t, muted)};
+  --muted-2: #{map.get($t, muted-2)};
+  --ink: #{map.get($t, ink)};
+  --accent: #{map.get($t, accent)};
+  --accent-soft: #{map.get($t, accent-soft)};
+  --blue: #{map.get($t, blue)};
+  --blue-soft: #{map.get($t, blue-soft)};
+  --orange: #{map.get($t, orange)};
+  --orange-soft: #{map.get($t, orange-soft)};
+  --red: #{map.get($t, red)};
+  --red-soft: #{map.get($t, red-soft)};
+  --green: #{map.get($t, green)};
+  --green-soft: #{map.get($t, green-soft)};
+  --purple: #{map.get($t, purple)};
+  --purple-soft: #{map.get($t, purple-soft)};
+  --radius: 20px;
+  --shadow: #{map.get($t, shadow)};
+  --sidebar-width: 220px;
+
+  /* ---------- Element Plus 功能色（由语义色派生完整色阶） ---------- */
+  @include el-color-scale('primary', map.get($t, accent), map.get($t, accent-soft));
+  @include el-color-scale('success', map.get($t, green), map.get($t, green-soft));
+  @include el-color-scale('warning', map.get($t, orange), map.get($t, orange-soft));
+  @include el-color-scale('danger', map.get($t, red), map.get($t, red-soft));
+  @include el-color-scale('error', map.get($t, red), map.get($t, red-soft));
+  @include el-color-scale('info', map.get($t, blue), map.get($t, blue-soft));
+
+  /* ---------- Element Plus 背景 / 文字 / 边框 / 填充 ---------- */
+  --el-bg-color: #{map.get($t, panel)};
+  --el-bg-color-page: #{map.get($t, bg)};
+  --el-bg-color-overlay: #{map.get($t, panel)};
+
+  --el-text-color-primary: #{map.get($t, text)};
+  --el-text-color-regular: #{map.get($t, text)};
+  --el-text-color-secondary: #{map.get($t, muted)};
+  --el-text-color-placeholder: #{map.get($t, muted-2)};
+  --el-text-color-disabled: #{map.get($t, muted-2)};
+
+  --el-border-color: #{map.get($t, line-strong)};
+  --el-border-color-light: #{map.get($t, line)};
+  --el-border-color-lighter: #{map.get($t, line)};
+  --el-border-color-extra-light: #{map.get($t, line)};
+  --el-border-color-dark: #{map.get($t, line-strong)};
+  --el-border-color-darker: #{map.get($t, line-strong)};
+
+  --el-fill-color: #{map.get($t, panel-soft)};
+  --el-fill-color-light: #{map.get($t, panel-soft)};
+  --el-fill-color-lighter: #{map.get($t, panel-soft)};
+  --el-fill-color-extra-light: #{map.get($t, panel-soft)};
+  --el-fill-color-blank: #{map.get($t, panel)};
+  --el-fill-color-dark: #{map.get($t, line-strong)};
+  --el-fill-color-darker: #{map.get($t, line-strong)};
+
+  /* ---------- Element Plus 圆角 / 阴影 / 遮罩 ---------- */
+  --el-border-radius-base: 10px;
+  --el-border-radius-small: 8px;
+  --el-border-radius-round: 20px;
+  --el-border-radius-circle: 50%;
+  --el-box-shadow: #{map.get($t, shadow)};
+  --el-box-shadow-light: #{map.get($t, shadow)};
+  --el-box-shadow-lighter: #{map.get($t, shadow)};
+  --el-box-shadow-dark: #{map.get($t, shadow)};
+  --el-mask-color: #{map.get($t, mask)};
+}
+
+:root,
+html[data-theme='light'] {
+  @include emit-theme(map.get($themes, light));
+}
+
+html[data-theme='dark'] {
+  @include emit-theme(map.get($themes, dark));
+}
+
+html[data-theme='tech'] {
+  @include emit-theme(map.get($themes, tech));
+}
