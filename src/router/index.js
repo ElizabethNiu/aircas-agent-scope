@@ -6,6 +6,8 @@ import ProjectsView from '@/views/ProjectsView.vue'
 import ResourceView from '@/views/ResourceView.vue'
 import MonitorView from '@/views/MonitorView.vue'
 import AboutView from '@/views/AboutView.vue'
+import LoginView from '@/login/index.vue'
+import { useLoginStore } from '@/login/store'
 
 /**
  * 路由表
@@ -15,6 +17,12 @@ import AboutView from '@/views/AboutView.vue'
  * @since 2026-12-02 11:30:21
  */
 const routes = [
+  {
+    path: '/login',
+    name: 'login',
+    component: LoginView,
+    meta: { title: '登录', public: true }
+  },
   {
     path: '/',
     component: LayoutIndex,
@@ -94,6 +102,22 @@ const routes = [
 const router = createRouter({
   history: createWebHashHistory(),
   routes
+})
+
+/**
+ * 全局前置守卫
+ * 未登录访问业务页面时跳转登录页，已登录访问登录页时跳转总览页
+ * @param {object} to 目标路由
+ * @returns {object|undefined} 重定向地址或继续导航
+ */
+router.beforeEach(to => {
+  const loginStore = useLoginStore()
+  if (!loginStore.isLoggedIn && !to.meta.public) {
+    return { name: 'login', query: { redirect: to.fullPath } }
+  }
+  if (loginStore.isLoggedIn && to.name === 'login') {
+    return { name: 'overview' }
+  }
 })
 
 export default router

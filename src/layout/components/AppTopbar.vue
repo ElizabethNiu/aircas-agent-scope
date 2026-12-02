@@ -43,6 +43,19 @@
         </template>
       </el-dropdown>
 
+      <el-dropdown trigger="click" @command="handleUserCommand">
+        <button class="user-btn" type="button" title="用户菜单">
+          <span class="user-avatar">{{ user?.name?.slice(0, 1) || 'A' }}</span>
+          <span class="user-name">{{ user?.name || user?.username || '平台用户' }}</span>
+          <el-icon><ArrowDown /></el-icon>
+        </button>
+        <template #dropdown>
+          <el-dropdown-menu>
+            <el-dropdown-item divided command="logout">退出登录</el-dropdown-item>
+          </el-dropdown-menu>
+        </template>
+      </el-dropdown>
+
       <button class="primary-btn" type="button" @click="$emit('create')">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
           <path d="M12 5v14M5 12h14" />
@@ -83,6 +96,16 @@ export default {
 
   emits: ['theme-change', 'font-adjust', 'create'],
 
+  computed: {
+    /**
+     * 当前登录用户
+     * @returns {object|null} 用户信息
+     */
+    user() {
+      return this.$store.login.user
+    }
+  },
+
   data() {
     return {
       keyword: ''
@@ -90,6 +113,18 @@ export default {
   },
 
   methods: {
+    /**
+     * 处理用户菜单指令
+     * @param {string} command 指令标识
+     * @returns {void}
+     */
+    handleUserCommand(command) {
+      if (command !== 'logout') return
+      this.$store.login.logout()
+      this.$message.success('已退出登录')
+      this.$router.replace({ name: 'login' })
+    },
+
     /**
      * 处理主题下拉菜单指令
      * @param {string} command 指令标识
@@ -182,6 +217,35 @@ export default {
     border-color: var(--line-strong);
   }
 }
+
+.user-btn {
+  height: 40px;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 11px;
+  background: transparent;
+  color: var(--text);
+  cursor: pointer;
+
+  &:hover { background: var(--panel-soft); }
+}
+
+.user-avatar {
+  width: 28px;
+  height: 28px;
+  display: grid;
+  place-items: center;
+  border-radius: 9px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: calc(12px * var(--font-scale));
+  font-weight: 700;
+}
+
+.user-name { font-size: calc(12px * var(--font-scale)); }
 
 .primary-btn {
   min-height: 40px;

@@ -4,7 +4,7 @@ import * as ElementPlusIconsVue from '@element-plus/icons-vue'
 import 'element-plus/dist/index.css'
 import App from '@/App.vue'
 import router from '@/router'
-import { pinia, useCommonStore, useAppStore, useChatStore } from '@/store'
+import { pinia, useCommonStore, useAppStore, useChatStore, useLoginStore } from '@/store'
 import componentsRegister from '@/components/register'
 import './style/index.scss'
 
@@ -21,13 +21,18 @@ Object.entries(ElementPlusIconsVue).forEach(([name, component]) => {
 
 app.use(componentsRegister)
 app.use(pinia)
+
+// 恢复登录状态后再初始化路由，确保首次访问时守卫可正确判断
+const loginStore = useLoginStore()
+loginStore.restoreSession()
 app.use(router)
 
 // 按规范将 store 聚合挂载到 this.$store：通用 store 挂顶层，业务模块按模块名挂载
 const store = markRaw({
   ...useCommonStore(),
   app: useAppStore(),
-  chat: useChatStore()
+  chat: useChatStore(),
+  login: loginStore
 })
 app.config.globalProperties.$store = store
 
