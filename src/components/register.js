@@ -1,6 +1,6 @@
-import PageHeader from './PageHeader.vue'
-import StatCards from './StatCards.vue'
-import StatusTag from './StatusTag.vue'
+import PageHeader from '@/components/PageHeader.vue'
+import StatCards from '@/components/StatCards.vue'
+import StatusTag from '@/components/StatusTag.vue'
 
 /**
  * 通用组件全局注册插件

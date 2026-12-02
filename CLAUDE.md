@@ -18,18 +18,20 @@
 4. **组件样式内联**在 `<style lang="scss" scoped>` 中，即使超长也不抽出为独立文件。
 5. **全局通用样式**统一写到 `src/style/index.scss`，并在 `main.js` 引用。
 6. **禁止无意义的函数/文件拆分**，拆分必须基于真实的可读性、复用或职责边界。
-7. **状态管理用 Pinia**：通用 store 写在 `src/store/index.js`，业务模块写在 `src/store/module/`，通过 `this.$store` 访问。
+7. **状态管理用 Pinia**：跨页面共享状态写在 `src/store/index.js` 或 `src/store/module/`；页面专属状态写在页面文件夹的 `store/index.js`，由全局 store 汇总后通过 `this.$store` 访问。
 8. **命名**：组件 PascalCase，其他文件 kebab-case/小驼峰；常量全大写；CSS 类名 kebab-case。
 9. **注释**：函数/组件/关键逻辑必须带中文注释，含 `@author`、`@since` 及参数/返回值说明。
 10. **模板规范**：`v-for` 必须绑唯一 `key`（禁用索引）；模板内禁复杂表达式；禁止 `v-if` 与 `v-for` 同标签。
 11. **Props**：必须完整定义类型、默认值与校验。
+12. **页面级目录为强约束**：`src/views/` 下需要继续拆分的页面必须改为独立文件夹，并完整包含 `index.vue`、`components/`、`apis/index.js`、`assets/`、`store/index.js`、`utils/index.js`、`models/`。目录与文件名不得自行改名；页面私有组件、请求、状态、方法和模型不得散落到全局目录。完整说明见 `docs/前端开发规范.md` 3.5。
+13. **`src` 内部引用统一使用 `@/` 别名**：Vite 与 `jsconfig.json` 均已配置 `@` 指向 `src`；所有 JS/Vue 模块引用必须写成 `@/...`，禁止使用 `./`、`../` 或多层 `../../`，避免目录层级变化导致引用失效。
 
 ## 项目上下文（速览）
 
-- 项目：二三维地球态势标绘智能体前端 Demo。
-- 渲染内核：官方 CesiumJS（本地 `node_modules` 引入），卫星轨道用 satellite.js 本地 SGP4。
-- 数据源：前端一期以本地 JSON（`public/data/`）为正式数据源，后台由后台同事负责。
-- 内网私有化部署，运行期零公网依赖。
+- 项目：基于 AgentScope 的智能平台产品前端，直接对接 AgentScope API。
+- 页面：总览、对话、项目管理、智能体、多智能体团队、技能、MCP、模型、运行监控、任务监控、关于。
+- 运行时配置：统一放在 `public/config/index.js`，部署后可直接修改。
+- 内网私有化部署，运行期零公网第三方依赖。
 
 ## 约定
 

@@ -110,7 +110,7 @@
 </template>
 
 <script>
-import { agents, orchestrations, skills, mcps, models, tasks } from '../data/mock'
+import { agents, orchestrations, skills, mcps, models, tasks } from '@/data/mock'
 
 /**
  * 资源管理通用页

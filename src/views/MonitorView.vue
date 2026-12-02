@@ -55,7 +55,7 @@
 
 <script>
 import * as echarts from 'echarts'
-import { monitor, tasks } from '../data/mock'
+import { monitor, tasks } from '@/data/mock'
 
 /**
  * 运行监控页面

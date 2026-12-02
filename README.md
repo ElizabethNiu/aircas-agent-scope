@@ -102,9 +102,26 @@ src/
 
 ## AgentScope API 对接
 
-前端直接对接 AgentScope 提供的 API：用户输入经智能体解析后返回结构化结果，前端按约定校验并执行。
+前端通过 AG-UI 协议直接对接 AgentScope 智能体服务，全局接口读取与请求辅助能力位于 `src/apis/`，运行时配置文件位于 `public/config/index.js`，对话页专属接口位于 `src/views/ChatManage/apis/`，对话页按 SSE 事件流实时渲染回复与工具调用过程。
 
-- 服务端地址与鉴权按部署环境配置。
+**配置方式**：直接修改 `public/config/index.js`。该文件会在构建时原样复制到 `dist/config/index.js`，部署后修改无需重新打包；`index.html` 会在应用入口之前加载它。
+
+| 字段 | 说明 |
+|------|------|
+| `mode` | `mock`（默认，演示数据）或 `agui`（真实接口） |
+| `baseUrl` | 服务根地址，如 `http://localhost:8090` |
+| `aguiPath` | 对话端点，默认 `/ag-ui` |
+| `sessionBaseUrl` | 会话管理 REST 前缀，后端就绪后填写 |
+| `timeout` | 请求超时时间（毫秒），默认 `60000` |
+| `token` | 可选鉴权 Token；生产环境建议由后端代理鉴权，避免在浏览器暴露 |
+
+仅当模式为 `agui` 且填写了服务地址时才走真实接口，否则自动回退到演示数据。`public/` 下的文件可被浏览器直接访问，不得存放真实密码、私钥等敏感信息。
+
+**对话请求**：`POST {BASE_URL}/ag-ui`，请求体为 AG-UI `RunAgentInput`（`threadId` 为会话 ID、`runId` 每次唯一、`messages` 为历史消息），输入框所选智能体/技能/模型通过 `forwardedProps` 透传。
+
+**支持的 SSE 事件**：`TEXT_MESSAGE_CONTENT` 增量文本、`TOOL_CALL_START/ARGS/END/RESULT` 工具调用过程、`RUN_ERROR` 错误、`RUN_FINISHED` 完成；事件结构兼容大小写与下划线/驼峰字段。切换会话或点击停止按钮会中止当前流。
+
+**会话管理**：`src/views/ChatManage/apis/session.js` 预留了项目/会话/历史消息的 REST 调用入口，后端接口就绪后在 `public/config/index.js` 中配置 `sessionBaseUrl` 即可对接；在此之前项目与会话数据仍由前端 Pinia store 本地维护。
 
 ## 说明
 

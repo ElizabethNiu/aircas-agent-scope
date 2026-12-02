@@ -1,7 +1,7 @@
 import { markRaw } from 'vue'
 import { createPinia, defineStore } from 'pinia'
-import { useAppStore } from './module/app'
-import { useChatStore } from './module/chat'
+import { useAppStore } from '@/store/module/app'
+import { useChatStore } from '@/views/ChatManage/store'
 
 // 创建 Pinia 实例
 export const pinia = createPinia()

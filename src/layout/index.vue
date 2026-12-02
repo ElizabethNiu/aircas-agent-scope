@@ -46,8 +46,8 @@
 </template>
 
 <script>
-import AppSidebar from './components/AppSidebar.vue'
-import AppTopbar from './components/AppTopbar.vue'
+import AppSidebar from '@/layout/components/AppSidebar.vue'
+import AppTopbar from '@/layout/components/AppTopbar.vue'
 
 /**
  * 布局主体组件

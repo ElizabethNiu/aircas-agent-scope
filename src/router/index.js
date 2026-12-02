@@ -1,11 +1,11 @@
 import { createRouter, createWebHashHistory } from 'vue-router'
-import LayoutIndex from '../layout/index.vue'
-import OverviewView from '../views/OverviewView.vue'
-import ChatView from '../views/ChatView.vue'
-import ProjectsView from '../views/ProjectsView.vue'
-import ResourceView from '../views/ResourceView.vue'
-import MonitorView from '../views/MonitorView.vue'
-import AboutView from '../views/AboutView.vue'
+import LayoutIndex from '@/layout/index.vue'
+import OverviewView from '@/views/OverviewView.vue'
+import ChatManage from '@/views/ChatManage/index.vue'
+import ProjectsView from '@/views/ProjectsView.vue'
+import ResourceView from '@/views/ResourceView.vue'
+import MonitorView from '@/views/MonitorView.vue'
+import AboutView from '@/views/AboutView.vue'
 
 /**
  * 路由表
@@ -29,7 +29,7 @@ const routes = [
       {
         path: 'chat',
         name: 'chat',
-        component: ChatView,
+        component: ChatManage,
         meta: { title: '对话' }
       },
       {
