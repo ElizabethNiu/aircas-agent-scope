@@ -1,14 +1,18 @@
 import { createRouter, createWebHashHistory } from 'vue-router'
 import LayoutIndex from '../layout/index.vue'
 import OverviewView from '../views/OverviewView.vue'
-import PlaceholderView from '../views/PlaceholderView.vue'
+import ChatView from '../views/ChatView.vue'
+import ProjectsView from '../views/ProjectsView.vue'
+import ResourceView from '../views/ResourceView.vue'
+import MonitorView from '../views/MonitorView.vue'
+import AboutView from '../views/AboutView.vue'
 
 /**
  * 路由表
  * LayoutIndex 作为布局父级承载侧边栏与顶栏，各导航项作为其子路由渲染到内容区
  * 采用 hash 历史模式，满足内网私有化部署下无需服务端路由配置的要求
  * @author ElizabethNiu / elizaniu18@gmail.com
- * @since 2026-12-02 11:11:45
+ * @since 2026-12-02 11:30:21
  */
 const routes = [
   {
@@ -25,43 +29,61 @@ const routes = [
       {
         path: 'chat',
         name: 'chat',
-        component: PlaceholderView,
+        component: ChatView,
         meta: { title: '对话' }
       },
       {
         path: 'projects',
         name: 'projects',
-        component: PlaceholderView,
+        component: ProjectsView,
         meta: { title: '项目管理' }
       },
       {
         path: 'agents',
         name: 'agents',
-        component: PlaceholderView,
-        meta: { title: '智能体' }
+        component: ResourceView,
+        meta: { title: '智能体', resource: 'agents' }
+      },
+      {
+        path: 'orchestrations',
+        name: 'orchestrations',
+        component: ResourceView,
+        meta: { title: '多智能体团队', resource: 'orchestrations' }
       },
       {
         path: 'skills',
         name: 'skills',
-        component: PlaceholderView,
-        meta: { title: '技能' }
+        component: ResourceView,
+        meta: { title: '技能', resource: 'skills' }
       },
       {
         path: 'mcp',
         name: 'mcp',
-        component: PlaceholderView,
-        meta: { title: 'MCP 服务' }
+        component: ResourceView,
+        meta: { title: 'MCP 服务', resource: 'mcps' }
       },
       {
         path: 'models',
         name: 'models',
-        component: PlaceholderView,
-        meta: { title: '模型管理' }
+        component: ResourceView,
+        meta: { title: '模型管理', resource: 'models' }
+      },
+      {
+        path: 'monitor',
+        name: 'monitor',
+        component: MonitorView,
+        meta: { title: '运行与监控', monitorKey: 'overview' }
+      },
+      {
+        path: 'monitor/tasks',
+        name: 'task-monitor',
+        component: ResourceView,
+        meta: { title: '任务监控', resource: 'tasks' }
       },
       {
         path: 'about',
         name: 'about',
-        component: PlaceholderView,
+        component: AboutView,
         meta: { title: '关于平台' }
       }
     ]

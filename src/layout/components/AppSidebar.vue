@@ -94,9 +94,20 @@ export default {
           icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3"/></svg>',
           children: [
             { id: 'agents', label: '智能体' },
+            { id: 'orchestrations', label: '多智能体团队' },
             { id: 'skills', label: '技能' },
             { id: 'mcp', label: 'MCP 服务' },
             { id: 'models', label: '模型管理' }
+          ]
+        },
+        {
+          id: 'operations',
+          label: '运行与监控',
+          closed: false,
+          icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 12h4l3-8 4 16 3-8h4"/></svg>',
+          children: [
+            { id: 'monitor', label: '运行概览' },
+            { id: 'task-monitor', label: '任务监控' }
           ]
         },
         {

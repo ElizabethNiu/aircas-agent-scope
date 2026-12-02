@@ -154,19 +154,20 @@ export default {
     },
 
     /**
-     * 新建对话
+     * 新建对话：创建会话并跳转对话页
      * @returns {void}
      */
     handleCreate() {
-      this.showNotice('新建对话功能将在接入 AgentScope API 后开放。')
+      this.$store.chat.createSession(null)
+      this.$router.push({ name: 'chat' })
     },
 
     /**
-     * 查看全部任务
+     * 查看全部任务：跳转任务监控页
      * @returns {void}
      */
     handleViewAll() {
-      this.showNotice('任务中心将在接入 AgentScope API 后开放。')
+      this.$router.push({ name: 'task-monitor' })
     },
 
     /**

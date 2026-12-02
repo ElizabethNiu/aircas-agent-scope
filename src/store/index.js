@@ -1,6 +1,7 @@
 import { markRaw } from 'vue'
 import { createPinia, defineStore } from 'pinia'
 import { useAppStore } from './module/app'
+import { useChatStore } from './module/chat'
 
 // 创建 Pinia 实例
 export const pinia = createPinia()
@@ -31,4 +32,4 @@ export const useCommonStore = defineStore('common', {
 })
 
 // 汇总导出业务模块，供 main.js 统一挂载
-export { useAppStore }
+export { useAppStore, useChatStore }
