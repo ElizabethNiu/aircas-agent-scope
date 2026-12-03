@@ -1,8 +1,9 @@
 /**
  * 全局 API 通用能力入口
  * 不定义或导出全局配置对象；所有配置值唯一来源于 public/config/index.js。
- * 本文件只提供配置读取、接口地址拼接、请求超时与鉴权头等跨页面通用能力。
- * 页面专属接口仍放在各业务模块的 apis 目录下。
+ * 本文件只提供配置读取、接口地址拼接、请求超时与鉴权头等跨页面通用能力，
+ * 并从 requestEndpoint.js 引入通用 REST 请求函数对外导出（实现基于 axios）。
+ * 页面专属接口仍放在各业务模块的 apis 目录下；AgentScope 接口统一在 agentscope.js。
  * @author ElizabethNiu / elizaniu18@gmail.com
  * @since 2026-12-02 15:14:00
  */
@@ -137,53 +138,6 @@ export function getHeaders(accept = 'application/json') {
   return headers
 }
 
-/**
- * 通用 REST 请求：按端点键调用预置接口
- * 未启用扩展 API 或端点未配置时返回 null，不发起任何请求
- * @param {string} key 端点配置键
- * @param {object} options 请求选项
- * @param {object} options.params 路径占位符实参
- * @param {string} options.method HTTP 方法，默认 GET
- * @param {object} options.body JSON 请求体
- * @param {object} options.query URL 查询参数
- * @param {AbortSignal} options.signal 外部中止信号
- * @param {string} options.accept Accept 请求头
- * @returns {Promise<*>} 响应数据，未启用时返回 null
- */
-export async function requestEndpoint(key, options = {}) {
-  if (!isEndpointEnabled(key)) return null
-  const { params = {}, method = 'GET', body, query, signal, accept } = options
-  const path = getEndpointPath(key, params)
-  const search = query ? `?${new URLSearchParams(query).toString()}` : ''
-  const controller = new AbortController()
-  const timer = setTimeout(() => controller.abort(), getRequestTimeout())
-
-  if (signal) {
-    if (signal.aborted) controller.abort()
-    else signal.addEventListener('abort', () => controller.abort(), { once: true })
-  }
-
-  try {
-    const response = await fetch(`${getBaseUrl()}${path}${search}`, {
-      method,
-      headers: getHeaders(accept),
-      body: body == null ? undefined : JSON.stringify(body),
-      signal: controller.signal
-    })
-    if (!response.ok) {
-      let detail = ''
-      try {
-        detail = await response.text()
-      } catch {
-        detail = ''
-      }
-      throw new Error(
-        `AgentScope 接口 ${method} ${path} 返回 ${response.status}${detail ? `：${detail.slice(0, 200)}` : ''}`
-      )
-    }
-    if (response.status === 204) return true
-    return await response.json()
-  } finally {
-    clearTimeout(timer)
-  }
-}
+// 通用 REST 请求实现独立在 requestEndpoint.js（基于 axios），此处引入并对外导出，
+// 保持各页面从 @/apis 统一引用的既有方式不变
+export { requestEndpoint } from '@/apis/requestEndpoint'

@@ -265,14 +265,20 @@ const NORMALIZERS = {
     duration: toText(pick(row, ['duration', 'elapsed'], '--'))
   }),
   sessions: (row, index) => {
-    const id = toText(pick(row, ['id', 'session_id', 'sessionId'], `session-${index + 1}`))
+    // AgentScope 2.x 的 ListSessionsResponse 每项为 SessionView，真实记录嵌套在 session 字段
+    const record = row?.session && typeof row.session === 'object' ? row.session : row
+    const config = record?.config && typeof record.config === 'object' ? record.config : {}
+    const id = toText(pick(record, ['id', 'session_id', 'sessionId'], `session-${index + 1}`))
     return {
       id,
-      title: toText(pick(row, ['title', 'name', 'session_name'], `会话 ${index + 1}`)),
-      time: formatTime(pick(row, ['time', 'created_at', 'updated_at'], '')),
+      remoteSessionId: id,
+      agentId: toText(pick(record, ['agent_id', 'agentId'], '')),
+      title: toText(pick(config, ['name'])) || toText(pick(record, ['title', 'name', 'session_name'], `会话 ${index + 1}`)),
+      time: formatTime(pick(record, ['updated_at', 'created_at', 'time'], '')),
       projectId: toText(pick(row, ['project_id', 'projectId'], '')) || null,
       archived: Boolean(row?.archived ?? row?.is_archived ?? false),
-      mode: toText(pick(row, ['mode', 'type'], 'single')),
+      mode: record?.team_id ? 'multi' : toText(pick(row, ['mode', 'type'], 'single')),
+      status: toText(pick(row, ['status'], 'idle')),
       messages: normalizeMessages(row?.messages ?? row?.history ?? [])
     }
   }

@@ -102,12 +102,14 @@ src/views/
 
 - **主题体系**：三套主题通过 `html[data-theme]` 切换。`src/style/theme/_tokens.scss` 为色值唯一数据源，`_mixins.scss` 派生 Element Plus 完整色阶，`theme/index.scss` 统一输出语义变量与 Element Plus 设计令牌，保证自定义组件、el 组件与 Echarts 图表同源换肤。
 - **页面数据**：项目已删除全局 `src/data` 目录。各页面在自身 `index.vue` 的 `<script>` 中定义默认展示数据；对话模块因状态由多个页面共享，默认数据内聚在 `src/views/ChatManage/store/index.js`。扩展接口启用后由 `src/apis/platformData.js` 拉取真实数据并按数据块覆盖，接口不可用或某块请求失败时自动回退默认数据，页面不会白屏。
-- **对话回复**：由 `public/config/index.js` 的 `mode` 决定，`mock` 为前端模拟生成，`agui` 为 AG-UI 接口（本地桩服务或真实 AgentScope 服务）返回的流式事件。
+- **对话回复**：由 `public/config/index.js` 的 `extendedApiEnabled` 决定，`false` 为前端模拟生成，`true` 为 AgentScope 2.x 原生协议（`POST /chat/` + `GET /sessions/{id}/stream`）返回的流式事件。
 
 ## 开发约定
 
 - **Vue 组件**：禁止 `<script setup>`，使用 Options API 全生命周期写法；样式内联 `<style lang="scss" scoped>`。
 - **状态管理**：通用 store 写在 `src/store/index.js`，业务模块写在 `src/store/module/`，通过 `this.$store` 访问。
+- **依赖管理**：新增任何 npm 依赖必须同时写入 `package.json` 与 `package-lock.json`，并实际安装到本机 `node_modules`，保证离线构建可用；`node_modules` 与离线依赖包快照不纳入 git，仓库只提交依赖清单。
+- **接口分层**：所有 AgentScope 接口统一定义在 `src/apis/agentscope.js`；页面只在自身文件夹的 `apis/index.js` 中引用所需接口，不在页面 `apis/` 下重复定义同一端点。通用 REST 请求独立在 `src/apis/requestEndpoint.js`，基于 axios 发起（规避 fetch 的 4xx/5xx 不抛错、超时需手动控制、错误结构不统一、空响应解析失败等问题），由 `src/apis/index.js` 引入并导出。仅 SSE 长连接因浏览器 axios 不支持流式响应体，保留 fetch 实现。
 - **代码规范**：详见 [`docs/前端开发规范.md`](./docs/前端开发规范.md)。
 - **Git 提交**：详见 [`docs/GIT_COMMIT.md`](./docs/GIT_COMMIT.md)。
 
@@ -125,35 +127,40 @@ src/views/
 
 ## AgentScope API 对接
 
-前端通过 AG-UI 协议直接对接 AgentScope 智能体服务，全局接口读取与请求辅助能力位于 `src/apis/`，运行时配置文件位于 `public/config/index.js`，对话页专属接口位于 `src/views/ChatManage/apis/`，对话页按 SSE 事件流实时渲染回复与工具调用过程。
+前端通过 **AgentScope 2.x 原生协议** 直接对接 AgentScope Agent Service（当前部署版本 2.0.11），不再依赖 AG-UI 协议中间件。所有 AgentScope 接口统一定义在 `src/apis/agentscope.js`；通用 REST 请求独立在 `src/apis/requestEndpoint.js`（基于 axios），由 `src/apis/index.js` 引入并导出配置读取与请求能力；各页面只在自身 `apis/index.js` 中引用所需接口。运行时配置文件位于 `public/config/index.js`，对话页按 AgentEvent SSE 流实时渲染回复与工具调用过程。
 
-**配置方式**：直接修改 `public/config/index.js`。该文件会在构建时原样复制到 `dist/config/index.js`，部署后修改无需重新打包；`index.html` 会在应用入口之前加载它。
+**配置方式**：直接修改 `public/config/index.js`。该文件构建时原样复制到 `dist/config/index.js`，部署后修改无需重新打包；`index.html` 会在应用入口之前加载它。
 
 | 字段 | 说明 |
 |------|------|
-| `mode` | `mock`（对话回复走前端模拟）或 `agui`（AG-UI 接口）；当前默认 `agui` |
-| `baseUrl` | 服务根地址，当前默认 `http://localhost:8099`（本地桩服务）；直连真实服务时改为其根地址 |
-| `aguiPath` | 对话端点，默认 `/ag-ui`，需与服务端路径一致 |
-| `sessionBaseUrl` | 会话管理 REST 前缀，后端就绪后填写 |
-| `timeout` | 请求超时时间（毫秒），默认 `60000` |
-| `token` | 可选鉴权 Token；生产环境建议由后端代理鉴权，避免在浏览器暴露 |
-| `extendedApiEnabled` | 扩展 API 总开关，默认 `false`；改为 `true` 后页面才会真正拉取真实平台数据 |
-| `userId` | 2.0 智能体服务的多租户标识，非空时自动附加 `X-User-ID` 请求头 |
-| `endpoints` | 全部已知 AgentScope 端点的路径表，路径中的 `{xxx}` 为占位符 |
+| `mode` | 保留 `mock` / `agui` 两种取值，作为真实接口启用的前提；原生 2.x 对话由 `extendedApiEnabled` 控制 |
+| `baseUrl` | 服务根地址，当前默认 `http://192.168.54.52:8000` |
+| `aguiPath` | 兼容字段，原生 2.x 对话不使用；仅服务端安装 AG-UI 中间件时才需要 |
+| `sessionBaseUrl` | 原生会话由 `endpoints.serviceSessions` 提供，一般留空 |
+| `timeout` | 普通 REST 请求超时时间（毫秒），默认 `60000`；SSE 长连接不套用该超时 |
+| `token` | 可选 Bearer Token；生产环境建议由后端代理鉴权，避免在浏览器暴露 |
+| `extendedApiEnabled` | 总开关，默认 `true`；开启后拉取真实平台数据并使用原生协议对话，关闭后回退默认数据与演示回复 |
+| `userId` | AgentScope 2.x 默认鉴权必填的 `X-User-ID`，当前默认 `admin`，生产环境必须替换 |
+| `endpoints` | 按 AgentScope 2.0.11 官方路由整理的端点路径表，路径中的 `{xxx}` 为占位符 |
 
-仅当模式为 `agui` 且填写了服务地址时对话才走真实接口；页面列表数据由 `extendedApiEnabled` 单独控制，两者不可用时均回退到页面默认展示数据。`public/` 下的文件可被浏览器直接访问，不得存放真实密码、私钥等敏感信息。
+`public/` 下的文件可被浏览器直接访问，不得存放真实密码、私钥等敏感信息。若浏览器跨域受限，可把 `baseUrl` 改回 `http://localhost:8099` 并启动仓库自带代理：`AGUI_TARGET=http://192.168.54.52:8000 npm run mock:agui`。
 
-**对话请求**：`POST {BASE_URL}/ag-ui`，请求体为 AG-UI `RunAgentInput`（`threadId` 为会话 ID、`runId` 每次唯一、`messages` 为历史消息），输入框所选智能体/技能/模型通过 `forwardedProps` 透传。
+**原生对话链路**：
 
-**支持的 SSE 事件**：`TEXT_MESSAGE_CONTENT` 增量文本、`TOOL_CALL_START/ARGS/END/RESULT` 工具调用过程、`RUN_ERROR` 错误、`RUN_FINISHED` 完成；事件结构兼容大小写与下划线/驼峰字段。切换会话或点击停止按钮会中止当前流。
+1. 本地会话首次发送时调用 `POST /sessions/`，请求体为 `{ agent_id, name }`，取得 `session_id`；
+2. 调用 `POST /chat/`，请求体为 `{ agent_id, session_id, input }`，`input` 是 AgentScope `Msg` 结构；
+3. 订阅 `GET /sessions/{sessionId}/stream?agent_id=...`，消费 AgentEvent SSE 事件；该流支持缓冲回放与多订阅者；
+4. 点击停止时调用 `POST /sessions/{sessionId}/interrupt`，仅中止前端订阅不会停止服务端运行。
 
-**会话管理**：`src/views/ChatManage/apis/session.js` 预留了项目/会话/历史消息的 REST 调用入口（配置 `sessionBaseUrl` 后启用）；2.0 服务的会话与消息历史也可通过 `endpoints.serviceSessions` / `endpoints.serviceMessages` 拉取，由 `src/apis/platformData.js` 统一接入。项目目录暂无官方端点，保留页面默认数据。
+**已适配 SSE 事件**：`REPLY_START` / `REPLY_END`、`TEXT_BLOCK_START/DELTA/END`、`TOOL_CALL_START/DELTA/END`、`TOOL_RESULT_TEXT_DELTA` / `TOOL_RESULT_END`、`THINKING_BLOCK_DELTA`、`MODEL_CALL_END`、`HINT_BLOCK`、`REQUIRE_USER_CONFIRM` 等，统一标准化后由对话 store 渲染；未知事件保留为 `RAW`，便于后续扩展。
+
+**会话管理**：`src/apis/agentscope.js` 使用 `endpoints.serviceSessions` / `endpoints.serviceMessages` 对接 2.x 官方会话接口，并提供页面结构的规范化封装；对话页通过 `src/views/ChatManage/apis/index.js` 引用。平台列表由 `src/apis/platformData.js` 统一规范化。官方暂无项目端点，项目目录保留页面默认数据。
 
 ### 预置的 AgentScope 接口
 
-AgentScope 官方存在**两套互不兼容的服务体系**：Runtime v1.x（`agentscope-runtime`，示例端口 8090）与 2.0 智能体服务（Agent Service，示例端口 8000）。除已接入的 `POST /ag-ui` 外，两套体系已知的端点路径已全部预置在 `public/config/index.js` 的 `endpoints` 中，并由 `src/apis/agentscope.js` 提供 URL 构造与请求函数。
+AgentScope 官方存在**两套互不兼容的服务体系**：Runtime v1.x（`agentscope-runtime`，示例端口 8090）与 2.x 智能体服务（Agent Service，示例端口 8000）。两套体系已知的端点路径全部预置在 `public/config/index.js` 的 `endpoints` 中，并由 `src/apis/agentscope.js` 提供 URL 构造与请求函数。2.x 分组按 [AgentScope 2.0.11 官方 Agent Service 文档](https://docs.agentscope.io/zh/versions/2.0.11/deploy/agent-service) 及其 FastAPI `/openapi.json` 整理。
 
-> **默认展示页面数据**：各页面已接入这些接口，`extendedApiEnabled` 为 `false` 时请求类函数直接返回 `null`，页面展示内置默认数据；把该开关改为 `true`（同时保持 `mode: 'agui'` 与 `baseUrl` 非空）即会拉取真实数据覆盖。仅返回 URL 的函数不受开关影响，也不发起请求。
+> **默认展示页面数据**：`extendedApiEnabled` 为 `false` 时请求类函数直接返回 `null`，页面展示内置默认数据；改为 `true` 后会拉取真实数据覆盖。仅返回 URL 的函数不受开关影响，也不发起请求。
 
 **AgentScope Runtime v1.x**
 
@@ -167,28 +174,28 @@ AgentScope 官方存在**两套互不兼容的服务体系**：Runtime v1.x（`a
 | `GET /health`、`/readiness`、`/liveness` | `health` / `readiness` / `liveness` | 服务健康与就绪探针 |
 | `GET /openapi.json`、`/docs` | `openapi` / `docs` | OpenAPI 规格与文档，可用于运行时发现实际端点 |
 
-**AgentScope 2.0 智能体服务**
+**AgentScope 2.x 智能体服务（2.0.11）**
 
-| 端点（方法） | 配置键 | 对应页面 / 用途 |
-|--------------|--------|-----------------|
-| `POST /chat` | `serviceChat` | 对话：触发一次 chat 运行 |
-| `GET /sessions/{sessionId}/stream` | `serviceStream` | 对话：订阅会话 SSE 事件流，支持回放与多订阅者 |
-| `GET/POST/PATCH/DELETE /sessions` | `serviceSessions` | 项目管理：会话 CRUD 与模型绑定 |
-| `GET /sessions/{sessionId}/messages` | `serviceMessages` | 对话：拉取消息历史 |
-| `GET/POST/PATCH/DELETE /agent` | `agents` | 智能体管理 |
-| `GET /credential/schemas`、`/credential` | `credentialSchemas` / `credentials` | 凭证表单 Schema 与配置管理 |
-| `GET /model?provider=<name>` | `models` | 模型管理：候选模型与 ModelCard |
-| `/schedule`、`/schedule/{scheduleId}/sessions` | `schedules` / `scheduleSessions` | 任务监控：Cron 计划任务 |
-| `/workspace/mcp`、`/workspace/mcp/{mcpName}` | `workspaceMcp` / `workspaceMcpItem` | MCP 服务页 |
-| `/workspace/skill`、`/workspace/skill/{skillName}` | `workspaceSkill` / `workspaceSkillItem` | 技能页 |
+| 端点组 | 配置键示例 | 对应页面 / 用途 |
+|--------|------------|-----------------|
+| 对话与事件 | `serviceChat` / `serviceStream` / `serviceInterrupt` / `serviceStatus` | 对话页：触发运行、订阅 SSE、中断与状态查询 |
+| 会话与消息 | `serviceSessions` / `serviceSessionItem` / `serviceMessages` | 项目管理与对话历史 |
+| 智能体与 Schema | `agents` / `agentItem` / `agentSchemaV2` | 智能体管理与表单 Schema |
+| 凭证与模型 | `credentials` / `credentialSchemas` / `models` / `ttsModels` / `embeddingModels` / `realtimeModels` | 凭证、模型、实时语音 |
+| 计划任务 | `schedules` / `scheduleItem` / `scheduleSessions` | 任务监控 |
+| 工作区 | `workspaceMcp` / `workspaceSkill` / `workspaceDirectories` / `workspaceFiles` | MCP、Skill、目录与文件 |
+| 知识库 | `knowledgeBases` / `knowledgeBaseDocuments` / `knowledgeBaseSearch` / `knowledgeBaseChunkers` 等 | 知识库管理与检索 |
+| 通道 | `channels` / `channelItem` / `channelBindings` / `channelSessions` 等 | 渠道接入 |
+| Hub | `hubMcp` / `hubSkill` / `hubMcpInstall` / `hubSkillInstall` 等 | 资源市场 |
+| SOP | `sops` / `sopItem` / `sopRuns` / `sopRunVerdict` 等 | 标准作业流程 |
 
 使用约定：
 
 - 路径中的 `{xxx}` 由 `src/apis/index.js` 的 `getEndpointPath` 替换并做 URL 编码；端点路径可在 `endpoints` 中按实际部署调整。
-- 2.0 服务以 `X-User-ID` 区分租户，配置 `userId` 后由 `getHeaders()` 自动附加。
-- `PATCH` / `DELETE` 类接口的资源标识传递方式以服务端 OpenAPI 规格为准，预留函数通过 `query` 或 `body` 由调用方传入，不臆造 URL 结构。
-- 若对接 AgentScope Java 版，把 `aguiPath` 改为 `/agui/run` 即可。
-- 实际可用端点以目标服务的 `GET /openapi.json` 为准（部分端点需服务端显式开启）。
+- 2.x 默认从 `X-User-ID` 请求头读取用户身份，配置 `userId` 后由 `getHeaders()` 自动附加；未配置时服务端返回 401。
+- FastAPI 路由以带尾斜线的 `/sessions/`、`/agent/` 等为准，`endpoints` 已按 2.0.11 精确配置，避免 307 重定向导致 POST 请求体丢失。
+- `PATCH` / `DELETE` 类接口的资源 ID 已按官方路径占位符配置；部分上传类接口需要 `multipart/form-data`，当前未臆造请求体格式。
+- 实际可用端点以目标服务的 `GET /openapi.json` 为准（知识库、通道、SOP 等需服务端启用对应管理器）。
 
 ### 页面数据接入
 

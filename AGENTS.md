@@ -26,10 +26,13 @@
 12. **页面级目录为强约束**：`src/views/` 下需要继续拆分的页面必须改为独立文件夹，并完整包含 `index.vue`、`components/`、`apis/index.js`、`assets/`、`store/index.js`、`utils/index.js`、`models/`。目录与文件名不得自行改名；页面私有组件、请求、状态、方法和模型不得散落到全局目录。完整说明见 `docs/前端开发规范.md` 3.5。
 13. **`src` 内部引用统一使用 `@/` 别名**：Vite 与 `jsconfig.json` 均已配置 `@` 指向 `src`；所有 JS/Vue 模块引用必须写成 `@/...`，禁止使用 `./`、`../` 或多层 `../../`，避免目录层级变化导致引用失效。
 14. **禁止全局演示数据目录**：项目不设 `src/data/`，不得新建全局 `mock.js`。页面默认展示数据必须内聚在页面自身（`.vue` 的 `<script>` 常量，或跨页面共享状态的页面模块 `store/index.js`）；真实数据统一由 `src/apis/platformData.js` 按数据块拉取并覆盖，接口未启用或某块请求失败时回退默认数据，不得让页面白屏。
+15. **依赖必须离线可用**：新增任何 npm 依赖必须同时写入 `package.json` 与 `package-lock.json`，并实际安装到本机 `node_modules`，保证 `npm run build` 在断网环境可执行。`node_modules` 与离线依赖包快照不纳入 git，仓库只提交依赖清单；禁止只在代码中 `import` 未安装或未写入清单的包。
+16. **AgentScope 接口唯一定义处**：所有 AgentScope 接口（URL 构造、请求函数、事件流）必须定义在 `src/apis/agentscope.js`，页面不得自行调用底层请求函数；各业务页面只在自身文件夹的 `apis/index.js` 中从 `@/apis/agentscope` 引用所需接口并对外导出，供页面 store / 组件使用。禁止在页面 `apis/` 下重复定义指向同一端点的接口函数。
+17. **请求实现独立文件**：通用 REST 请求函数 `requestEndpoint` 必须独立定义在 `src/apis/requestEndpoint.js`，基于 axios 发起请求（规避 fetch 的 4xx/5xx 不抛错、超时需手动控制、错误结构不统一、空响应解析失败等问题），由 `src/apis/index.js` 引入并对外导出；`src/apis/index.js` 只保留配置读取与 URL 拼接能力，不得内联请求实现。仅 SSE 长连接因浏览器 axios 不支持流式响应体，允许在 `agentscope.js` 内保留 fetch。
 
 ## 项目上下文（速览）
 
-- 项目：基于 AgentScope 的智能平台产品前端，直接对接 AgentScope API。
+- 项目：基于 AgentScope 的智能平台产品前端，直接对接 AgentScope 2.x 原生 API（`POST /chat/` + `GET /sessions/{id}/stream`），不依赖 AG-UI 中间件。
 - 页面：总览、对话、项目管理、智能体、多智能体团队、技能、MCP、模型、运行监控、任务监控、关于。
 - 运行时配置：统一放在 `public/config/index.js`，部署后可直接修改。
 - 内网私有化部署，运行期零公网第三方依赖。

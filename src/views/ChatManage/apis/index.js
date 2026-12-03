@@ -1,19 +1,34 @@
 /**
  * 对话管理页面接口出口
- * 聚合本页面的 AG-UI 流式客户端与会话 REST 适配层，供页面 store 统一导入
+ * 按规范只做引用转发：所有 AgentScope 接口统一定义在 src/apis/agentscope.js，
+ * 本文件聚合对话页所需的接口与能力，供页面 store 与组件统一导入。
  * @author ElizabethNiu / elizaniu18@gmail.com
  * @since 2026-12-02 14:44:36
  */
-export { buildRunAgentInput, normalizeEvent, streamAguiChat, createId } from '@/views/ChatManage/apis/agui'
 export {
+  // 原生协议：请求构造、事件标准化与 SSE 订阅
+  createId,
+  buildChatInput,
+  normalizeNativeEvent,
+  streamSessionEvents,
+  // 会话 REST 页面适配
   fetchProjects,
   fetchSessions,
   fetchMessages,
-  createSession as createRemoteSession,
-  updateSession as updateRemoteSession,
-  deleteSession as deleteRemoteSession
-} from '@/views/ChatManage/apis/session'
+  createSession,
+  updateSession,
+  deleteSession,
+  // 会话与聊天底层接口
+  createServiceSession,
+  patchServiceSession,
+  deleteServiceSession,
+  triggerServiceChat,
+  interruptServiceSession,
+  fetchServiceStatus
+} from '@/apis/agentscope'
 export {
   isApiEnabled,
-  isSessionApiEnabled
+  isExtendedApiEnabled,
+  isSessionApiEnabled,
+  getUserId
 } from '@/apis'

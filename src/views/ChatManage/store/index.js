@@ -1,9 +1,13 @@
 import { defineStore } from 'pinia'
 import {
-  isApiEnabled,
+  isExtendedApiEnabled,
   isSessionApiEnabled,
-  buildRunAgentInput,
-  streamAguiChat
+  getUserId,
+  buildChatInput,
+  streamSessionEvents,
+  createServiceSession,
+  triggerServiceChat,
+  interruptServiceSession
 } from '@/views/ChatManage/apis'
 import {
   loadPlatformData as fetchPlatformData,
@@ -180,7 +184,7 @@ function toSessionMap(list) {
  * 对话管理页面状态模块
  * 管理项目、会话、消息、输入框所选资源与协同面板数据；
  * 默认展示数据内聚在本模块，扩展接口启用后由真实平台数据覆盖，
- * 发送消息支持 AG-UI 流式接口与演示回复回退
+ * 发送消息支持 AgentScope 2.x 原生协议（POST /chat + 会话 SSE）与演示回复回退
  * @author ElizabethNiu / elizaniu18@gmail.com
  * @since 2026-12-02 17:03:53
  */
@@ -201,7 +205,7 @@ export const useChatStore = defineStore('chat', {
       selectedModel: 'md-505',
       // 是否正在生成回复
       generating: false,
-      // AG-UI 流式请求中止控制器（切换会话时用于取消）
+      // 原生会话事件流中止控制器（切换会话时用于取消订阅）
       streamController: null,
       // 最近一次请求的错误信息
       lastError: '',
@@ -224,11 +228,12 @@ export const useChatStore = defineStore('chat', {
 
   getters: {
     /**
-     * 是否启用真实 AgentScope API
+     * 是否启用真实 AgentScope 原生 API
+     * 对话链路依赖 2.x 的 /chat 与 /sessions/{id}/stream，由扩展接口总开关统一控制
      * @returns {boolean} 启用状态
      */
     apiEnabled() {
-      return isApiEnabled()
+      return isExtendedApiEnabled()
     },
 
     /**
@@ -439,10 +444,10 @@ export const useChatStore = defineStore('chat', {
      * @returns {Promise<void>} 加载完成
      */
     async loadSessionHistory(sessionId) {
-      const messages = await loadSessionMessages(sessionId)
-      if (messages && this.sessions[sessionId]) {
-        this.sessions[sessionId].messages = messages
-      }
+      const session = this.sessions[sessionId]
+      if (!session) return
+      const messages = await loadSessionMessages(session.remoteSessionId || sessionId)
+      if (messages) session.messages = messages
     },
 
     /**
@@ -463,9 +468,15 @@ export const useChatStore = defineStore('chat', {
      * @returns {void}
      */
     cancelStream() {
-      if (this.streamController) {
-        this.streamController.abort()
-        this.streamController = null
+      if (!this.streamController) return
+      this.streamController.abort()
+      this.streamController = null
+      // 原生服务端运行不会因前端断开订阅而停止，需显式调用中断接口
+      const session = this.currentSession
+      if (this.apiEnabled && session?.remoteSessionId) {
+        interruptServiceSession(session.remoteSessionId).catch((error) => {
+          this.lastError = error?.message || '中断会话失败'
+        })
       }
     },
 
@@ -572,7 +583,7 @@ export const useChatStore = defineStore('chat', {
       this.setGenerating(true)
 
       if (this.apiEnabled) {
-        await this.sendViaAgui(content, session, assistantMessage)
+        await this.sendViaNative(content, session, assistantMessage)
       } else {
         await this.sendViaMock(assistantMessage)
       }
@@ -582,34 +593,54 @@ export const useChatStore = defineStore('chat', {
     },
 
     /**
-     * 通过 AG-UI 接口发送消息并消费 SSE 事件流
+     * 解析原生 /chat 所需的 agent_id
+     * 原生协议只接受单个智能体，多选团队与自主构建场景回退到资源列表首个智能体
+     * @returns {string} 智能体 ID，无可用智能体时返回空串
+     */
+    resolveRemoteAgentId() {
+      if (this.selectedAgent.kind === 'single') return this.selectedAgent.id
+      return this.agents.find((item) => item.id)?.id || ''
+    },
+
+    /**
+     * 通过 AgentScope 2.x 原生协议发送消息
+     * 流程：确保远端会话存在 → POST /chat/ 触发运行 → 订阅会话 SSE 事件流
      * @param {string} text 用户输入
      * @param {object} session 当前会话（发送时锁定，避免切换会话串消息）
      * @param {object} assistantMessage 待填充的助手消息
      * @returns {Promise<void>} 流结束
      */
-    async sendViaAgui(text, session, assistantMessage) {
+    async sendViaNative(text, session, assistantMessage) {
       const controller = new AbortController()
       this.streamController = controller
       let answer = ''
+      let thinking = ''
       const toolSteps = []
       const toolMap = {}
 
-      const payload = buildRunAgentInput({
-        text,
-        threadId: session.id,
-        history: session.messages
-          .slice(0, -2)
-          .map((item) => ({ role: item.role, text: item.text })),
-        selection: {
-          agent: this.selectedAgent,
-          skillIds: this.selectedSkills,
-          model: this.selectedModel,
-        },
-      })
-
       try {
-        await streamAguiChat(payload, {
+        const agentId = this.resolveRemoteAgentId()
+        if (!agentId) throw new Error('当前没有可用的智能体，请先创建或选择智能体')
+
+        let remoteSessionId = session.remoteSessionId
+        if (!remoteSessionId) {
+          const created = await createServiceSession({
+            agent_id: agentId,
+            name: session.title === '新对话' ? text.slice(0, 30) : session.title,
+          })
+          remoteSessionId = created?.session_id || created?.id || ''
+          if (!remoteSessionId) throw new Error('创建 AgentScope 会话失败')
+          session.remoteSessionId = remoteSessionId
+          session.agentId = agentId
+        }
+
+        await triggerServiceChat({
+          agent_id: agentId,
+          session_id: remoteSessionId,
+          input: buildChatInput(text, getUserId()),
+        })
+
+        await streamSessionEvents(remoteSessionId, agentId, {
           signal: controller.signal,
           onEvent: (event) => {
             switch (event.type) {
@@ -630,7 +661,7 @@ export const useChatStore = defineStore('chat', {
               }
               case 'TOOL_CALL_ARGS': {
                 const step = toolMap[event.toolCallId]
-                if (step) step.detail = `参数：${event.delta.slice(0, 60)}`
+                if (step) step.detail = `参数：${String(event.delta).slice(0, 60)}`
                 break
               }
               case 'TOOL_CALL_END': {
@@ -646,6 +677,22 @@ export const useChatStore = defineStore('chat', {
                   step.detail = this.formatToolResult(event.content)
                   assistantMessage.steps = [...toolSteps]
                 }
+                break
+              }
+              case 'THINKING': {
+                thinking += event.delta
+                const step = toolSteps.find((item) => item.name === '思考过程')
+                if (step) {
+                  step.detail = thinking.slice(-120)
+                } else {
+                  toolSteps.push({ name: '思考过程', detail: thinking.slice(-120), status: '执行中' })
+                }
+                assistantMessage.steps = [...toolSteps]
+                break
+              }
+              case 'STEP': {
+                toolSteps.push({ name: event.name, detail: event.detail, status: '已完成' })
+                assistantMessage.steps = [...toolSteps]
                 break
               }
               case 'RUN_ERROR':
@@ -664,13 +711,13 @@ export const useChatStore = defineStore('chat', {
           this.lastError = error.message || '请求失败'
           assistantMessage.text = answer
             ? `${answer}\n\n请求中断：${this.lastError}`
-            : `请求失败：${this.lastError}${this.sessionApiEnabled ? '' : '（请检查 public/config/index.js 中的 baseUrl 配置）'}`
+            : `请求失败：${this.lastError}（请检查 public/config/index.js 中的 baseUrl 与 extendedApiEnabled 配置）`
         }
       }
     },
 
     /**
-     * 演示回复：AG-UI 未启用时模拟多智能体分步回复
+     * 演示回复：原生接口未启用时模拟多智能体分步回复
      * @param {object} assistantMessage 待填充的助手消息
      * @returns {Promise<void>} 完成
      */
